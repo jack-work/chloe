@@ -49,7 +49,9 @@ impl EventLoop {
                 biased;
 
                 maybe_crossterm_event = event_stream.next() => {
-                    if let Some(Ok(Event::Key(key))) = maybe_crossterm_event {
+                    if let Some(Ok(Event::Key(key))) = maybe_crossterm_event
+                        && key.kind == crossterm::event::KeyEventKind::Press
+                    {
                         let should_exit = dispatch::handle_key_event(app, key);
                         if should_exit {
                             return Ok(());
