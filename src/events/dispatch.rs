@@ -1,7 +1,7 @@
 use crate::app::{App, Tab};
 use crate::events::{
     AppAction, AppEvent, EventHandler, EventResult, PullRequestAction, RoadmapAction,
-    SettingsAction, TerminalAction, WorktreeAction,
+    SettingsAction, TerminalAction,
 };
 use crate::views;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -193,12 +193,6 @@ fn dispatch_worktree_event(app: &mut App, key: KeyEvent) -> EventResult {
     let vcs_command = &app.settings.settings.vcs_command.clone();
     app.worktree.handle_key_event(key, vcs_command);
 
-    let result = app.worktree.handle_key(key);
-
-    if let EventResult::Action(action) = &result {
-        process_worktree_action(app, action);
-    }
-
     if let Some(worktree_index) = app.worktree.pending_ide_open.take() {
         app.open_worktree_in_ide(worktree_index);
     }
@@ -208,18 +202,6 @@ fn dispatch_worktree_event(app: &mut App, key: KeyEvent) -> EventResult {
     }
 
     EventResult::Consumed
-}
-
-fn process_worktree_action(app: &App, action: &AppAction) {
-    match action {
-        AppAction::Worktree(WorktreeAction::OpenInIde(index)) => {
-            app.open_worktree_in_ide(*index);
-        }
-        AppAction::Worktree(WorktreeAction::OpenInTerminal(index)) => {
-            app.open_worktree_in_terminal(*index);
-        }
-        _ => {}
-    }
 }
 
 fn dispatch_pull_requests_event(app: &mut App, key: KeyEvent) -> EventResult {
