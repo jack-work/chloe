@@ -292,8 +292,7 @@ fn spawn_windows_reader_thread(
                     break;
                 };
 
-                if let Some(alacritty_terminal::tty::ChildEvent::Exited(_)) =
-                    pty.next_child_event()
+                if let Some(alacritty_terminal::tty::ChildEvent::Exited(_)) = pty.next_child_event()
                 {
                     let _ = event_sender.send(AppEvent::PtyExit { pane_id });
                     break;

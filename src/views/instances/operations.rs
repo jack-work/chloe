@@ -31,13 +31,8 @@ impl InstanceState {
         let pane_id = pane.id;
 
         if let Some(event_sender) = self.event_sender() {
-            let mut options = pty::SpawnOptions::new(
-                pane_id,
-                working_directory,
-                rows,
-                columns,
-                event_sender,
-            );
+            let mut options =
+                pty::SpawnOptions::new(pane_id, working_directory, rows, columns, event_sender);
 
             if !self.default_shell().is_empty() {
                 options = options.with_command(self.default_shell().to_string(), vec![]);
@@ -119,7 +114,9 @@ impl InstanceState {
         let command = spec.build_command(&prompt);
 
         if let Some(event_sender) = self.event_sender() {
-            let shell_command = build_shell_wrapped_command(&command, &config.default_shell);
+            let command_line = build_command_line(&command);
+            let shell_command =
+                crate::platform::shell::wrap_in_shell(&command_line, &config.default_shell);
             let spawn_options = pty::SpawnOptions::new(
                 pane_id,
                 working_directory,
@@ -317,30 +314,15 @@ fn build_task_prompt(title: &str, description: &str, vcs_command: &VcsCommand) -
     )
 }
 
-fn build_shell_wrapped_command(
-    command: &crate::providers::ProviderCommand,
-    fallback_shell: &str,
-) -> (String, Vec<String>) {
-    let mut full_command = escape_shell_arg(&command.program);
+fn build_command_line(command: &crate::providers::ProviderCommand) -> String {
+    let mut command_line = escape_shell_arg(&command.program);
 
-    for arg in &command.arguments {
-        full_command.push(' ');
-        full_command.push_str(&escape_shell_arg(arg));
+    for argument in &command.arguments {
+        command_line.push(' ');
+        command_line.push_str(&escape_shell_arg(argument));
     }
 
-    let escaped_fallback = escape_shell_arg(fallback_shell);
-
-    #[cfg(unix)]
-    {
-        let shell_script = format!("{full_command}; exec {escaped_fallback}");
-        ("bash".to_string(), vec!["-c".to_string(), shell_script])
-    }
-
-    #[cfg(windows)]
-    {
-        let shell_script = format!("{full_command} & {escaped_fallback}");
-        ("cmd.exe".to_string(), vec!["/C".to_string(), shell_script])
-    }
+    command_line
 }
 
 fn escape_shell_arg(arg: &str) -> String {

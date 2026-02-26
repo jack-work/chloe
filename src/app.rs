@@ -66,7 +66,10 @@ impl App {
 
     #[must_use]
     pub fn load_or_default() -> Self {
-        let settings = crate::persistence::storage::load_settings().unwrap_or_default();
+        let environment = crate::platform::Environment::detect();
+        let settings = crate::persistence::storage::load_settings().unwrap_or_else(|_| {
+            crate::views::settings::state::Settings::from_environment(&environment)
+        });
 
         if let Ok(mut app) = crate::persistence::storage::load_state() {
             let active_instance_ids: Vec<uuid::Uuid> = app
@@ -86,14 +89,14 @@ impl App {
             }
 
             app.roadmap.sort_items_by_priority();
-            app.settings = SettingsState::with_settings(settings);
+            app.settings = SettingsState::from_environment(settings, environment.providers);
             app.instances
                 .set_default_shell(app.settings.settings.default_shell.clone());
             app.instances.prune_all_activity_events();
             app
         } else {
             let mut app = Self {
-                settings: SettingsState::with_settings(settings),
+                settings: SettingsState::from_environment(settings, environment.providers),
                 ..Default::default()
             };
             app.instances

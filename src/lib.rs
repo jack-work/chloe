@@ -11,6 +11,7 @@ pub mod cli;
 pub mod events;
 pub mod helpers;
 pub mod persistence;
+pub mod platform;
 pub mod providers;
 pub mod types;
 pub mod views;

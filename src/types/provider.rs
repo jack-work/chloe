@@ -44,38 +44,6 @@ impl AgentProvider {
     }
 
     #[must_use]
-    pub fn detect(self) -> Option<DetectedProvider> {
-        let output = std::process::Command::new("which")
-            .arg(self.command_name())
-            .output()
-            .ok()?;
-
-        if !output.status.success() {
-            return None;
-        }
-
-        let path_string = String::from_utf8_lossy(&output.stdout);
-        let path = PathBuf::from(path_string.trim());
-
-        if path.exists() {
-            Some(DetectedProvider {
-                provider: self,
-                path,
-            })
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub fn detect_all_available() -> Vec<DetectedProvider> {
-        Self::all()
-            .iter()
-            .filter_map(|provider| provider.detect())
-            .collect()
-    }
-
-    #[must_use]
     pub fn default_config(self) -> ProviderConfig {
         match self {
             Self::ClaudeCode => ProviderConfig {

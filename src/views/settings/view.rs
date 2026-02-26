@@ -1,7 +1,5 @@
-use super::state::{
-    IdeCommand, SettingItem, SettingsFocus, SettingsMode, SettingsSection, SettingsState,
-    TerminalCommand, VcsCommand,
-};
+use super::state::{SettingItem, SettingsFocus, SettingsMode, SettingsSection, SettingsState};
+use crate::platform::{IdeCommand, TerminalCommand, VcsCommand};
 use crate::types::PermissionPreset;
 use crate::views::StatusBarContent;
 use crate::views::tasks::dialogs::{

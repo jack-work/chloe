@@ -17,6 +17,7 @@ mod cli;
 pub mod events;
 mod helpers;
 mod persistence;
+mod platform;
 mod providers;
 mod types;
 mod views;

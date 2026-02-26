@@ -1,3 +1,4 @@
+use crate::platform::{Environment, IdeCommand, TerminalCommand, VcsCommand};
 use crate::types::{
     AgentProvider, DetectedProvider, PermissionConfig, PermissionPreset, ProviderRegistry,
 };
@@ -93,6 +94,8 @@ pub enum SettingsFocus {
     Content,
 }
 
+const DEFAULT_AUTO_SAVE_INTERVAL_SECONDS: u64 = 30;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
     pub default_shell: String,
@@ -111,219 +114,25 @@ pub struct Settings {
     pub permission_configs: HashMap<AgentProvider, PermissionConfig>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum IdeCommand {
-    Cursor,
-    VSCode,
-    WebStorm,
-    Custom(String),
-}
-
-impl IdeCommand {
+impl Settings {
     #[must_use]
-    pub fn detect() -> Self {
-        if std::process::Command::new("cursor")
-            .arg("--version")
-            .output()
-            .is_ok()
-        {
-            return Self::Cursor;
+    pub fn from_environment(environment: &Environment) -> Self {
+        let mut permission_configs = HashMap::new();
+        for provider in AgentProvider::all() {
+            permission_configs.insert(*provider, PermissionConfig::default());
         }
 
-        if std::process::Command::new("code")
-            .arg("--version")
-            .output()
-            .is_ok()
-        {
-            return Self::VSCode;
+        Self {
+            default_shell: environment.shell.clone(),
+            auto_save_interval_seconds: DEFAULT_AUTO_SAVE_INTERVAL_SECONDS,
+            ide_command: environment.ide.clone(),
+            terminal_command: environment.terminal.clone(),
+            vcs_command: environment.vcs.clone(),
+            default_provider: AgentProvider::default(),
+            skip_provider_selection: false,
+            provider_registry: ProviderRegistry::new(),
+            permission_configs,
         }
-
-        if std::process::Command::new("webstorm")
-            .arg("--version")
-            .output()
-            .is_ok()
-        {
-            return Self::WebStorm;
-        }
-
-        Self::Cursor
-    }
-
-    #[must_use]
-    pub fn command_name(&self) -> &str {
-        match self {
-            Self::Cursor => "cursor",
-            Self::VSCode => "code",
-            Self::WebStorm => "webstorm",
-            Self::Custom(command) => command,
-        }
-    }
-
-    #[must_use]
-    pub fn display_name(&self) -> &str {
-        match self {
-            Self::Cursor => "Cursor",
-            Self::VSCode => "VS Code",
-            Self::WebStorm => "WebStorm",
-            Self::Custom(command) => command,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum TerminalCommand {
-    AppleTerminal,
-    ITerm2,
-    Custom(String),
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum VcsCommand {
-    Git,
-    Jujutsu,
-}
-
-impl Default for VcsCommand {
-    fn default() -> Self {
-        Self::detect()
-    }
-}
-
-impl VcsCommand {
-    #[must_use]
-    pub fn detect() -> Self {
-        if std::process::Command::new("jj")
-            .arg("--version")
-            .output()
-            .is_ok()
-        {
-            return Self::Jujutsu;
-        }
-
-        Self::Git
-    }
-
-    #[must_use]
-    pub const fn command_name(&self) -> &str {
-        match self {
-            Self::Git => "git",
-            Self::Jujutsu => "jj",
-        }
-    }
-
-    #[must_use]
-    pub const fn display_name(&self) -> &str {
-        match self {
-            Self::Git => "Git",
-            Self::Jujutsu => "Jujutsu (jj)",
-        }
-    }
-
-    #[must_use]
-    pub const fn workspace_term(&self) -> &str {
-        match self {
-            Self::Git => "Worktree",
-            Self::Jujutsu => "Workspace",
-        }
-    }
-
-    #[must_use]
-    pub const fn workspace_term_plural(&self) -> &str {
-        match self {
-            Self::Git => "Worktrees",
-            Self::Jujutsu => "Workspaces",
-        }
-    }
-
-    #[must_use]
-    pub const fn full_title(&self) -> &str {
-        match self {
-            Self::Git => "Git Worktrees",
-            Self::Jujutsu => "Jujutsu Workspaces",
-        }
-    }
-
-    #[must_use]
-    pub const fn description(&self) -> &str {
-        match self {
-            Self::Git => "Isolated working directories for parallel development",
-            Self::Jujutsu => "Isolated workspaces for parallel development",
-        }
-    }
-}
-
-impl TerminalCommand {
-    #[must_use]
-    pub const fn detect() -> Self {
-        Self::AppleTerminal
-    }
-
-    pub fn open_at_path(&self, path: &std::path::Path) -> std::io::Result<()> {
-        match self {
-            Self::AppleTerminal => {
-                let script = format!(
-                    "tell application \"Terminal\"\n    \
-                     do script \"cd '{}'\"\n    \
-                     activate\n\
-                     end tell",
-                    path.display()
-                );
-                std::process::Command::new("osascript")
-                    .arg("-e")
-                    .arg(script)
-                    .spawn()?;
-            }
-            Self::ITerm2 => {
-                let script = format!(
-                    "tell application \"iTerm\"\n    \
-                     create window with default profile\n    \
-                     tell current session of current window\n        \
-                     write text \"cd '{}'\"\n    \
-                     end tell\n    \
-                     activate\n\
-                     end tell",
-                    path.display()
-                );
-                std::process::Command::new("osascript")
-                    .arg("-e")
-                    .arg(script)
-                    .spawn()?;
-            }
-            Self::Custom(command) => {
-                std::process::Command::new(command).arg(path).spawn()?;
-            }
-        }
-        Ok(())
-    }
-
-    #[must_use]
-    pub fn display_name(&self) -> &str {
-        match self {
-            Self::AppleTerminal => "Apple Terminal",
-            Self::ITerm2 => "iTerm2",
-            Self::Custom(command) => command,
-        }
-    }
-}
-
-fn detect_default_shell() -> String {
-    #[cfg(unix)]
-    {
-        std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string())
-    }
-
-    #[cfg(windows)]
-    {
-        // pwsh 7 is preferred: modern, cross-platform, better scripting support
-        if std::process::Command::new("pwsh")
-            .arg("--version")
-            .output()
-            .is_ok_and(|output| output.status.success())
-        {
-            return "pwsh".to_string();
-        }
-
-        "powershell".to_string()
     }
 }
 
@@ -335,11 +144,11 @@ impl Default for Settings {
         }
 
         Self {
-            default_shell: detect_default_shell(),
-            auto_save_interval_seconds: 30,
-            ide_command: IdeCommand::detect(),
-            terminal_command: TerminalCommand::detect(),
-            vcs_command: VcsCommand::detect(),
+            default_shell: String::new(),
+            auto_save_interval_seconds: DEFAULT_AUTO_SAVE_INTERVAL_SECONDS,
+            ide_command: IdeCommand::Cursor,
+            terminal_command: TerminalCommand::AppleTerminal,
+            vcs_command: VcsCommand::Git,
             default_provider: AgentProvider::default(),
             skip_provider_selection: false,
             provider_registry: ProviderRegistry::new(),
@@ -428,12 +237,12 @@ impl SettingsState {
             focus: SettingsFocus::default(),
             mode: SettingsMode::Normal,
             edit_buffer: String::new(),
-            detected_providers: AgentProvider::detect_all_available(),
+            detected_providers: Vec::new(),
         }
     }
 
     #[must_use]
-    pub fn with_settings(settings: Settings) -> Self {
+    pub fn from_environment(settings: Settings, providers: Vec<DetectedProvider>) -> Self {
         Self {
             settings,
             selected_section: 0,
@@ -441,7 +250,7 @@ impl SettingsState {
             focus: SettingsFocus::default(),
             mode: SettingsMode::Normal,
             edit_buffer: String::new(),
-            detected_providers: AgentProvider::detect_all_available(),
+            detected_providers: providers,
         }
     }
 
