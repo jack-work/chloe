@@ -106,6 +106,8 @@ pub struct InstanceState {
     pub activity_summary_scroll_offset: usize,
     #[serde(skip)]
     event_sender: Option<mpsc::UnboundedSender<AppEvent>>,
+    #[serde(skip)]
+    default_shell: String,
 }
 
 impl InstanceState {
@@ -119,11 +121,21 @@ impl InstanceState {
             pane_areas: Vec::new(),
             activity_summary_scroll_offset: 0,
             event_sender: None,
+            default_shell: String::new(),
         }
     }
 
     pub fn set_event_sender(&mut self, sender: mpsc::UnboundedSender<AppEvent>) {
         self.event_sender = Some(sender);
+    }
+
+    pub fn set_default_shell(&mut self, shell: String) {
+        self.default_shell = shell;
+    }
+
+    #[must_use]
+    pub fn default_shell(&self) -> &str {
+        &self.default_shell
     }
 
     #[must_use]

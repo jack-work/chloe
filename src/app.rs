@@ -87,13 +87,18 @@ impl App {
 
             app.roadmap.sort_items_by_priority();
             app.settings = SettingsState::with_settings(settings);
+            app.instances
+                .set_default_shell(app.settings.settings.default_shell.clone());
             app.instances.prune_all_activity_events();
             app
         } else {
-            Self {
+            let mut app = Self {
                 settings: SettingsState::with_settings(settings),
                 ..Default::default()
-            }
+            };
+            app.instances
+                .set_default_shell(app.settings.settings.default_shell.clone());
+            app
         }
     }
 
@@ -206,6 +211,7 @@ impl App {
                 pane_name,
                 provider,
                 vcs_command: self.settings.settings.vcs_command.clone(),
+                default_shell: self.settings.settings.default_shell.clone(),
                 rows: DEFAULT_PTY_ROWS,
                 columns: DEFAULT_PTY_COLUMNS,
                 permission_config,
@@ -253,6 +259,7 @@ impl App {
                 pane_name,
                 provider,
                 vcs_command: self.settings.settings.vcs_command.clone(),
+                default_shell: self.settings.settings.default_shell.clone(),
                 rows: DEFAULT_PTY_ROWS,
                 columns: DEFAULT_PTY_COLUMNS,
                 permission_config,

@@ -306,6 +306,27 @@ impl TerminalCommand {
     }
 }
 
+fn detect_default_shell() -> String {
+    #[cfg(unix)]
+    {
+        std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string())
+    }
+
+    #[cfg(windows)]
+    {
+        // pwsh 7 is preferred: modern, cross-platform, better scripting support
+        if std::process::Command::new("pwsh")
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success())
+        {
+            return "pwsh".to_string();
+        }
+
+        "powershell".to_string()
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         let mut permission_configs = HashMap::new();
@@ -314,7 +335,7 @@ impl Default for Settings {
         }
 
         Self {
-            default_shell: std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string()),
+            default_shell: detect_default_shell(),
             auto_save_interval_seconds: 30,
             ide_command: IdeCommand::detect(),
             terminal_command: TerminalCommand::detect(),
